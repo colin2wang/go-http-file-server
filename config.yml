@@ -1,0 +1,15 @@
+# HTTP File Server Configuration
+# Command line arguments take precedence over this file
+
+# Server port (default: 8080)
+port: 8080
+
+# Root directory to serve (default: ".")
+root: "."
+
+# Enable file upload (default: true)
+upload: true
+
+# Basic authentication (optional)
+# user: "admin"
+# pass: "password"
