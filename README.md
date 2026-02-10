@@ -2,6 +2,22 @@
 
 A lightweight HTTP file server written in Golang, similar to HFS (HTTP File Server).
 
+## Screenshot
+```shell
+╔═══════════════════════════════════════════════════════════╗
+║        HTTP File Server (Golang)                          ║
+╠═══════════════════════════════════════════════════════════╣
+║  Server Address: http://localhost:8080                   ║
+║  Root Directory: C:\Workspaces\JetBrains\Goland\http-f... ║
+║  Upload Enabled: true                                     ║
+║  Authentication: Disabled                                 ║
+╚═══════════════════════════════════════════════════════════╝
+
+Press Ctrl+C to stop the server
+```
+![2026-2-10_16-35-37.png](images/2026-2-10_16-35-37.png)
+
+
 ## Features
 
 - File browsing and directory listing
