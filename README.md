@@ -165,7 +165,3 @@ After starting, visit `http://localhost:8080` to see the beautiful file browsing
 ## License
 
 MIT License
-
-## Author
-
-Created with Claude

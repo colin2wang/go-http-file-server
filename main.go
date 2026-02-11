@@ -12,21 +12,23 @@ import (
 )
 
 var (
-	port       = flag.Int("port", 0, "Server port")
-	rootDir    = flag.String("root", "", "Root directory to serve")
-	upload     = flag.Bool("upload", false, "Enable file upload")
-	authUser   = flag.String("user", "", "Basic auth username (optional)")
-	authPass   = flag.String("pass", "", "Basic auth password (optional)")
-	configFile = flag.String("config", "config.yml", "Path to config file")
+	port            = flag.Int("port", 0, "Server port")
+	rootDir         = flag.String("root", "", "Root directory to serve")
+	upload          = flag.Bool("upload", false, "Enable file upload")
+	authUser        = flag.String("user", "", "Basic auth username (optional)")
+	authPass        = flag.String("pass", "", "Basic auth password (optional)")
+	showHiddenFiles = flag.Bool("show-hidden", false, "Show hidden files and folders")
+	configFile      = flag.String("config", "config.yml", "Path to config file")
 )
 
 // Config represents the YAML configuration structure
 type Config struct {
-	Port     int    `yaml:"port"`
-	RootDir  string `yaml:"root"`
-	Upload   bool   `yaml:"upload"`
-	AuthUser string `yaml:"user"`
-	AuthPass string `yaml:"pass"`
+	Port            int    `yaml:"port"`
+	RootDir         string `yaml:"root"`
+	Upload          bool   `yaml:"upload"`
+	AuthUser        string `yaml:"user"`
+	AuthPass        string `yaml:"pass"`
+	ShowHiddenFiles bool   `yaml:"show-hidden"`
 }
 
 // Default config values
@@ -55,12 +57,13 @@ func loadConfig(path string) (*Config, error) {
 }
 
 // mergeConfig merges config with command line args, command line has priority
-func mergeConfig(config *Config, port *int, rootDir *string, upload *bool, authUser *string, authPass *string) (int, string, bool, string, string) {
+func mergeConfig(config *Config, port *int, rootDir *string, upload *bool, authUser *string, authPass *string, showHiddenFiles *bool) (int, string, bool, string, string, bool) {
 	resultPort := DefaultPort
 	resultRootDir := DefaultRootDir
 	resultUpload := true
 	resultAuthUser := ""
 	resultAuthPass := ""
+	resultShowHiddenFiles := false
 
 	// Start with config values
 	if config != nil {
@@ -73,6 +76,7 @@ func mergeConfig(config *Config, port *int, rootDir *string, upload *bool, authU
 		resultUpload = config.Upload
 		resultAuthUser = config.AuthUser
 		resultAuthPass = config.AuthPass
+		resultShowHiddenFiles = config.ShowHiddenFiles
 	}
 
 	// Override with command line arguments if set
@@ -92,8 +96,11 @@ func mergeConfig(config *Config, port *int, rootDir *string, upload *bool, authU
 	if flag.Lookup("upload").Value.String() != "false" {
 		resultUpload = *upload
 	}
+	if flag.Lookup("show-hidden").Value.String() != "false" {
+		resultShowHiddenFiles = *showHiddenFiles
+	}
 
-	return resultPort, resultRootDir, resultUpload, resultAuthUser, resultAuthPass
+	return resultPort, resultRootDir, resultUpload, resultAuthUser, resultAuthPass, resultShowHiddenFiles
 }
 
 func main() {
@@ -106,7 +113,7 @@ func main() {
 	}
 
 	// Merge config with command line arguments
-	portVal, rootDirVal, uploadVal, authUserVal, authPassVal := mergeConfig(config, port, rootDir, upload, authUser, authPass)
+	portVal, rootDirVal, uploadVal, authUserVal, authPassVal, showHiddenVal := mergeConfig(config, port, rootDir, upload, authUser, authPass, showHiddenFiles)
 
 	// 确保根目录存在
 	absRoot, err := filepath.Abs(rootDirVal)
@@ -119,10 +126,11 @@ func main() {
 	}
 
 	server := &FileServer{
-		RootDir:      absRoot,
-		EnableUpload: uploadVal,
-		AuthUser:     authUserVal,
-		AuthPass:     authPassVal,
+		RootDir:         absRoot,
+		EnableUpload:    uploadVal,
+		AuthUser:        authUserVal,
+		AuthPass:        authPassVal,
+		ShowHiddenFiles: showHiddenVal,
 	}
 
 	http.HandleFunc("/", server.handler)

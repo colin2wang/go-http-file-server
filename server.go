@@ -13,10 +13,25 @@ import (
 )
 
 type FileServer struct {
-	RootDir      string
-	EnableUpload bool
-	AuthUser     string
-	AuthPass     string
+	RootDir         string
+	EnableUpload    bool
+	AuthUser        string
+	AuthPass        string
+	ShowHiddenFiles bool
+}
+
+// isHidden checks if a file or directory is hidden
+// Linux/Unix: files starting with '.' are hidden
+// Windows: files starting with '.' or having the hidden attribute are hidden
+func isHidden(path string, info os.FileInfo) bool {
+	// Check for Linux/Unix hidden files (starting with '.')
+	name := info.Name()
+	if len(name) > 0 && name[0] == '.' {
+		return true
+	}
+
+	// Check for Windows hidden files using file attributes
+	return isWindowsHidden(path)
 }
 
 func (fs *FileServer) handler(w http.ResponseWriter, r *http.Request) {
@@ -55,7 +70,7 @@ func (fs *FileServer) handler(w http.ResponseWriter, r *http.Request) {
 	case http.MethodPost:
 		if fs.EnableUpload {
 			// 检查是否是创建文件夹的请求
-			if r.FormValue("action") == "create_folder" {
+			if r.FormValue("operation") == "create_folder" {
 				fs.handleCreateFolder(w, r, fullPath)
 			} else {
 				fs.handleUpload(w, r, fullPath)
@@ -142,8 +157,12 @@ func (fs *FileServer) handleUpload(w http.ResponseWriter, r *http.Request, fullP
 
 	log.Printf("Uploaded: %s (%d bytes)", destPath, written)
 
-	// 重定向回目录页面
-	http.Redirect(w, r, r.URL.Path, http.StatusSeeOther)
+	// 重定向回目录页面，保留语言参数
+	redirectURL := r.URL.Path
+	if lang := r.URL.Query().Get("lang"); lang != "" {
+		redirectURL += "?lang=" + lang
+	}
+	http.Redirect(w, r, redirectURL, http.StatusSeeOther)
 }
 
 func (fs *FileServer) handleCreateFolder(w http.ResponseWriter, r *http.Request, fullPath string) {
@@ -179,8 +198,12 @@ func (fs *FileServer) handleCreateFolder(w http.ResponseWriter, r *http.Request,
 
 	log.Printf("Created folder: %s", folderPath)
 
-	// 重定向回目录页面
-	http.Redirect(w, r, r.URL.Path, http.StatusSeeOther)
+	// 重定向回目录页面，保留语言参数
+	redirectURL := r.URL.Path
+	if lang := r.URL.Query().Get("lang"); lang != "" {
+		redirectURL += "?lang=" + lang
+	}
+	http.Redirect(w, r, redirectURL, http.StatusSeeOther)
 }
 
 func (fs *FileServer) handleDelete(w http.ResponseWriter, r *http.Request, fullPath string) {
@@ -191,12 +214,16 @@ func (fs *FileServer) handleDelete(w http.ResponseWriter, r *http.Request, fullP
 
 	log.Printf("Deleted: %s", fullPath)
 
-	// 重定向到父目录
+	// 重定向到父目录，保留语言参数
 	parentPath := filepath.Dir(r.URL.Path)
 	if parentPath == "." {
 		parentPath = "/"
 	}
-	http.Redirect(w, r, parentPath, http.StatusSeeOther)
+	redirectURL := parentPath
+	if lang := r.URL.Query().Get("lang"); lang != "" {
+		redirectURL += "?lang=" + lang
+	}
+	http.Redirect(w, r, redirectURL, http.StatusSeeOther)
 }
 
 func (fs *FileServer) renderDirectory(w http.ResponseWriter, r *http.Request, fullPath string) {
@@ -204,6 +231,19 @@ func (fs *FileServer) renderDirectory(w http.ResponseWriter, r *http.Request, fu
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
+	}
+
+	// 过滤隐藏文件（如果配置为不显示）
+	var filteredEntries []os.DirEntry
+	if !fs.ShowHiddenFiles {
+		for _, entry := range entries {
+			info, _ := entry.Info()
+			if !isHidden(filepath.Join(fullPath, entry.Name()), info) {
+				filteredEntries = append(filteredEntries, entry)
+			}
+		}
+	} else {
+		filteredEntries = entries
 	}
 
 	// 获取相对路径用于显示
@@ -221,5 +261,24 @@ func (fs *FileServer) renderDirectory(w http.ResponseWriter, r *http.Request, fu
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	fmt.Fprintf(w, renderHTMLWithLang(relPath, entries, r.URL.Path, fs.EnableUpload, lang))
+	fmt.Fprintf(w, renderHTMLWithLang(relPath, filteredEntries, r.URL.Path, fs.EnableUpload, lang))
+}
+
+// isWindowsHidden checks if a file has the Windows hidden attribute
+// On non-Windows systems, this always returns false
+func isWindowsHidden(path string) bool {
+	// This implementation works on Windows systems
+	// On non-Windows systems, this will be a no-op
+	info, err := os.Stat(path)
+	if err != nil {
+		return false
+	}
+
+	// On Windows, we can check the file attributes through the Sys() method
+	// This is platform-specific and works on Windows
+	if sys, ok := info.Sys().(interface{ Hidden() bool }); ok {
+		return sys.Hidden()
+	}
+
+	return false
 }

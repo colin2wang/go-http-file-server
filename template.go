@@ -423,7 +423,7 @@ func renderHTMLContent(currentPath string, entries []fs.DirEntry, urlPath string
             <div class="upload-section">
                 <h3>%s</h3>
                 <form method="POST" id="createFolderForm">
-                    <input type="hidden" name="action" value="create_folder">
+                    <input type="hidden" name="operation" value="create_folder">
                     <div class="file-input-wrapper">
                         <input type="text" name="foldername" id="foldername" placeholder="%s" required
                                style="padding: 12px 15px; border: 1px solid #dee2e6; border-radius: 5px; font-size: 14px; width: 250px;">
@@ -448,13 +448,17 @@ func renderHTMLContent(currentPath string, entries []fs.DirEntry, urlPath string
 
 	// 如果不是根目录，显示返回上一级
 	if currentPath != "/" {
+		parentLink := "../"
+		if lang != LangZh {
+			parentLink += "?lang=" + string(lang)
+		}
 		sb.WriteString(fmt.Sprintf(`
                 <li class="file-item">
                     <div class="file-icon">📁</div>
                     <div class="file-info">
-                        <a href="../" class="file-name">%s</a>
+                        <a href="%s" class="file-name">%s</a>
                     </div>
-                </li>`, GetText(lang, "parentDir")))
+                </li>`, parentLink, GetText(lang, "parentDir")))
 	}
 
 	if len(entries) == 0 {
@@ -472,13 +476,17 @@ func renderHTMLContent(currentPath string, entries []fs.DirEntry, urlPath string
 		if entry.IsDir() {
 			dirCount++
 			name := entry.Name()
+			dirLink := name + "/"
+			if lang != LangZh {
+				dirLink += "?lang=" + string(lang)
+			}
 			sb.WriteString(fmt.Sprintf(`
                 <li class="file-item">
                     <div class="file-icon">📁</div>
                     <div class="file-info">
-                        <a href="%s/" class="file-name">%s</a>
+                        <a href="%s" class="file-name">%s</a>
                         <div class="file-meta">%s</div>
-                    </div>`, name, name, GetText(lang, "folder")))
+                    </div>`, dirLink, name, GetText(lang, "folder")))
 
 			if uploadEnabled {
 				sb.WriteString(fmt.Sprintf(`
@@ -639,18 +647,30 @@ func renderBreadcrumb(path string) string {
 
 func renderBreadcrumbWithLang(path string, lang Language) string {
 	if path == "/" {
-		return fmt.Sprintf(`<a href="/">%s</a>`, GetText(lang, "home"))
+		homeLink := "/"
+		if lang != LangZh {
+			homeLink += "?lang=" + string(lang)
+		}
+		return fmt.Sprintf(`<a href="%s">%s</a>`, homeLink, GetText(lang, "home"))
 	}
 
 	parts := strings.Split(strings.Trim(path, "/"), "/")
 	var sb strings.Builder
 
-	sb.WriteString(fmt.Sprintf(`<a href="/">%s</a>`, strings.Split(GetText(lang, "home"), " ")[0])) // 只保留图标
+	homeLink := "/"
+	if lang != LangZh {
+		homeLink += "?lang=" + string(lang)
+	}
+	sb.WriteString(fmt.Sprintf(`<a href="%s">%s</a>`, homeLink, strings.Split(GetText(lang, "home"), " ")[0])) // 只保留图标
 
 	currentPath := ""
 	for _, part := range parts {
 		currentPath += "/" + part
-		sb.WriteString(fmt.Sprintf(` / <a href="%s">%s</a>`, currentPath, part))
+		partLink := currentPath
+		if lang != LangZh {
+			partLink += "?lang=" + string(lang)
+		}
+		sb.WriteString(fmt.Sprintf(` / <a href="%s">%s</a>`, partLink, part))
 	}
 
 	return sb.String()

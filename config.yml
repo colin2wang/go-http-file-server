@@ -10,6 +10,11 @@ root: "."
 # Enable file upload (default: true)
 upload: true
 
+# Show hidden files and folders (default: false)
+# Hidden files on Linux/Unix: files starting with '.'
+# Hidden files on Windows: files starting with '.' or having the hidden attribute
+show-hidden: false
+
 # Basic authentication (optional)
 # user: "admin"
 # pass: "password"
